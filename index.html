@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>8192分の1 押し順抽選ゲーム</title>
+    <style>
+        /* --- 全体デザイン --- */
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #e0f7ff;
+            font-family: 'Arial', sans-serif;
+        }
+
+        #start-screen,
+        #game-container {
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            text-align: center;
+            width: 350px;
+            box-sizing: border-box;
+        }
+        
+        /* ゲーム開始時はゲームコンテナを非表示にする */
+        #game-container {
+            display: none; 
+        }
+
+        /* --- スタート画面のデザイン --- */
+        #start-screen {
+            background-color: #333333;
+            color: white;
+            border: 5px solid #ffcc00;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        #start-screen h1 {
+            color: #ffcc00;
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+
+        .version-oita {
+            color: #ff0000;
+            font-size: 0.8em;
+            display: block;
+            margin-top: 5px;
+        }
+
+        #start-screen p.subtitle {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #ffcc00;
+            margin-top: 0;
+            margin-bottom: 25px;
+        }
+
+        #start-button {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            color: #333;
+            background-color: #ffcc00;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.1s ease;
+        }
+
+        #start-button:hover {
+            background-color: #e6b800;
+        }
+        
+        /* --- 抽選ゲーム画面のデザイン --- */
+        
+        /* タイトルのスタイル調整 */
+        #game-container h1 {
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+
+        /* ★修正箇所1: 黄色いメッセージ枠 */
+        #game-info {
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 2px solid #333;
+            border-radius: 8px;
+            background-color: #fffacd; /* 薄い黄色 */
+            font-size: 1.0em; /* 文字サイズを少し調整 */
+            
+            /* 高さを自動調整に変更して重なりを防ぐ */
+            min-height: 60px;
+            height: auto;
+            
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        /* 枠内の段落の余白調整 */
+        #game-info p {
+            margin: 5px 0;
+        }
+
+        /* 押し順のコンテナ */
+        #order-container {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #8b0000;
+            margin-bottom: 15px;
+            height: 30px;
+        }
+        
+        /* ボタンを横並びにするコンテナ */
+        #button-area {
+            display: flex;
+            justify-content: space-around;
+            gap: 5px; /* ボタン間の隙間を少し狭める */
+            margin-bottom: 30px;
+        }
+
+        /* ★修正箇所2: 個別ボタンのスタイル */
+        .order-button {
+            flex-grow: 1;
+            position: relative;
+            
+            /* パディング（内側の余白）を左右狭くして文字切れを防ぐ */
+            padding: 20px 2px;
+            
+            /* 文字サイズを調整 */
+            font-size: 1.0em;
+            
+            /* 改行を禁止する */
+            white-space: nowrap;
+
+            color: white;
+            background-color: #4682b4;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.1s ease;
+            font-weight: bold;
+        }
+
+        .order-button:hover:not(:disabled) {
+            background-color: #3b6d91;
+        }
+
+        /* 押し順表示のバッジ */
+        .order-display {
+            position: absolute;
+            top: -20px; 
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ff4500; /* オレンジレッド */
+            color: white;
+            border-radius: 50%;
+            padding: 5px 10px;
+            font-size: 0.9em;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            min-width: 20px;
+            white-space: nowrap; /* バッジ内の改行も禁止 */
+        }
+        
+        .correct-press {
+            background-color: #3cb371; /* 緑色 */
+        }
+        
+        .error-press {
+            background-color: #ff0000 !important; /* 赤色 */
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            20% { transform: translateX(-5px); }
+            40% { transform: translateX(5px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* ボタン無効時のスタイル */
+        .order-button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        #result {
+            font-size: 1.5em;
+            font-weight: bold;
+            min-height: 60px; /* ここも高さ固定ではなく最小高さに */
+            margin-top: 20px;
+            color: #333;
+        }
+
+        .success {
+            color: #008000;
+            animation: fireworks-effect 0.1s ease-in-out 5 alternate;
+        }
+
+        @keyframes fireworks-effect {
+            from { transform: scale(1.0); }
+            to { transform: scale(1.1); color: #ff00ff;}
+        }
+        
+        /* カウンター表示のスタイル */
+        #counter-display {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 10px;
+        }
+
+        .count-item {
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1>
+            準備はいいか塚田淳！！
+            <span class="version-oita">【大分バージョン2】</span>
+        </h1>
+        <p class="subtitle">8192分の1 押し順抽選ゲーム</p>
+        <p>大当たり確率 $1/8192$ の運命を、今、決める時！</p>
+        <button id="start-button">
+            ゲームを始める
+        </button>
+    </div>
+
+    <div id="game-container">
+        <div id="counter-display">
+            <div class="count-item">試行回数: <span id="attempt-count">0</span>回</div>
+            <div class="count-item">当たり回数: <span id="win-count">0</span>回</div>
+        </div>
+
+        <h1>8192抽選ゲーム！</h1>
+        
+        <div id="game-info">
+            <p><strong>🔥 狙え！正しい押し順を！ 🔥</strong></p>
+            <p id="order-message">正しい押し順に成功すると抽選が始まります！</p>
+        </div>
+
+        <div id="order-container">
+            </div>
+
+        <div id="button-area">
+            <button class="order-button" data-index="0">左ボタン</button>
+            <button class="order-button" data-index="1">中ボタン</button>
+            <button class="order-button" data-index="2">右ボタン</button>
+        </div>
+        
+        <div id="result">
+            ボタンを押してスタート！
+        </div>
+        
+    </div>
+
+    <script>
+        // --- ロジック（JavaScript） ---
+        // 画面要素の取得
+        const startScreen = document.getElementById('start-screen');
+        const gameContainer = document.getElementById('game-container');
+        const startButton = document.getElementById('start-button');
+        const orderButtons = document.querySelectorAll('.order-button'); // 3つのボタン
+        const orderContainer = document.getElementById('order-container');
+        const resultDisplay = document.getElementById('result');
+        const attemptCountDisplay = document.getElementById('attempt-count');
+        const winCountDisplay = document.getElementById('win-count');
+        const orderMessage = document.getElementById('order-message');
+
+        // ゲーム定数
+        const WIN_NUMBER = 1;      
+        const MAX_NUMBER = 8192;  
+        const WAIT_TIME = 4100;    
+        
+        // 状態変数
+        let attemptCount = 0;
+        let winCount = 0;
+        let correctOrder = []; // 正しい押し順 (例: [0, 2, 1])
+        let currentPressIndex = 0; // 現在何番目のボタンを押すべきか (0, 1, 2)
+
+        // カウンター表示を更新する関数
+        function updateCounters() {
+            attemptCountDisplay.textContent = attemptCount;
+            winCountDisplay.textContent = winCount;
+        }
+        
+        // 配列をシャッフルする関数（Fisher-Yatesアルゴリズム）
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // 押し順をランダムに設定し、表示する関数
+        function setupNewOrder() {
+            // [0, 1, 2] はそれぞれボタンのインデックス (左、中、右) を表す
+            correctOrder = [0, 1, 2];
+            shuffle(correctOrder); // 順序をシャッフル (例: [2, 0, 1])
+            currentPressIndex = 0;
+            resultDisplay.textContent = '正しい押し順でボタンを押してください！';
+            resultDisplay.classList.remove('success');
+
+            orderContainer.innerHTML = '';
+            // 画面上のボタンに押し順のバッジを表示
+            orderButtons.forEach((button, index) => {
+                button.disabled = false;
+                button.classList.remove('correct-press', 'error-press');
+
+                // このボタンが何番目に押されるべきか (1, 2, 3) を探す
+                const pressNumber = correctOrder.indexOf(index) + 1;
+
+                // 押し順バッジを作成
+                const orderBadge = document.createElement('span');
+                orderBadge.classList.add('order-display');
+                orderBadge.textContent = pressNumber;
+                
+                // 既存のバッジがあれば削除してから追加する (リセット対応)
+                const existingBadge = button.querySelector('.order-display');
+                if (existingBadge) existingBadge.remove();
+                
+                button.appendChild(orderBadge);
+            });
+            orderMessage.textContent = 'ボタンの上に出ている順番（1→2→3）で押してください！';
+        }
+
+        // 押し順を間違えた、または抽選後にリセットする関数
+        function resetGame() {
+            // ボタンのスタイルを元に戻す
+            orderButtons.forEach(button => {
+                button.classList.remove('correct-press', 'error-press');
+                // 既にバッジがあれば削除
+                const badge = button.querySelector('.order-display');
+                if (badge) {
+                    badge.remove();
+                }
+            });
+            setupNewOrder(); // 新しい押し順を設定し、バッジを再表示
+        }
+
+
+        // 抽選を実行する関数
+        function executeLottery() {
+            // ボタンを全て無効化し、抽選を開始
+            orderButtons.forEach(button => button.disabled = true);
+            
+            attemptCount++;
+            updateCounters();
+
+            resultDisplay.textContent = '⏱️ 抽選中...しばらくお待ちください。';
+            resultDisplay.classList.remove('success');
+
+            const randomNumber = Math.floor(Math.random() * MAX_NUMBER) + 1;
+            
+            setTimeout(() => {
+                
+                if (randomNumber === WIN_NUMBER) {
+                    winCount++;
+                    updateCounters();
+                    
+                    // 時刻と試行回数を取得・表示
+                    const winTime = new Date();
+                    const timeString = winTime.toLocaleTimeString('ja-JP', { 
+                        hour: '2-digit', 
+                        minute: '2-digit', 
+                        second: '2-digit' 
+                    });
+
+                    const winMessage = `🎉 おめでとう塚田淳！${attemptCount}回目の挑戦で0.25Gゲットや！！！！！ (時刻: ${timeString}) 🎉`;
+
+                    resultDisplay.textContent = winMessage;
+                    resultDisplay.classList.add('success');
+                    
+                    alert(`✨ 祝おめでとう淳！${attemptCount}回目で当たり！0.25Gゲットや！！！！！ (時刻: ${timeString}) ✨`);
+
+                } else {
+                    resultDisplay.textContent = `ハズレ... (出目: ${randomNumber}) また挑戦しよう。`;
+                    resultDisplay.classList.remove('success');
+                }
+                
+                // 抽選終了後、すぐにゲームをリセットして次の押し順を表示
+                setTimeout(resetGame, 1500); // 1.5秒後にリセット
+            }, WAIT_TIME);
+        }
+
+        // --- イベントリスナー ---
+
+        // スタートボタン
+        startButton.addEventListener('click', () => {
+            startScreen.style.display = 'none';
+            gameContainer.style.display = 'block';
+            updateCounters();
+            setupNewOrder(); // 最初の押し順を設定
+        });
+        
+        // 押し順ボタンのクリックイベント
+        orderButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                // クリックされたボタンのインデックスを取得 (0, 1, 2)
+                const pressedIndex = parseInt(button.dataset.index);
+
+                // 1. 正しい押し順か判定
+                if (pressedIndex === correctOrder[currentPressIndex]) {
+                    // 正解
+                    button.classList.add('correct-press');
+                    button.disabled = true; // 正しく押されたボタンは無効化
+
+                    currentPressIndex++;
+
+                    // 2. 3つ全て正しく押されたか判定
+                    if (currentPressIndex === correctOrder.length) {
+                        // 抽選開始！
+                        orderMessage.textContent = '✅ 押し順成功！抽選を開始します！';
+                        executeLottery();
+                    } else {
+                        // 次のボタンへ
+                        orderMessage.textContent = `⭕ 正解！次は${currentPressIndex + 1}番目のボタンを押してください。`;
+                    }
+                } else {
+                    // 間違い
+                    button.classList.add('error-press');
+                    orderMessage.textContent = '❌ 間違いです！押し順をリセットします...';
+                    
+                    // 間違い時に全てのボタンを無効化
+                    orderButtons.forEach(btn => btn.disabled = true);
+                    
+                    // 1.5秒後にリセット処理を実行
+                    setTimeout(resetGame, 1500); 
+                }
+            });
+        });
+    </script>
+</body>
+</html>
